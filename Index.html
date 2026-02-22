@@ -1,0 +1,209 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>WorldTime Atlas Pro | By Eddefi</title>
+<style>
+body{
+  margin:0;
+  font-family:'Inter', sans-serif;
+  background:#0f172a;
+  color:#fff;
+}
+header{
+  text-align:center;
+  padding:25px 20px;
+  background:#1e293b;
+  box-shadow:0 4px 8px rgba(0,0,0,0.3);
+}
+h1{
+  margin:0;
+  font-size:30px;
+}
+.container{
+  display:grid;
+  grid-template-columns:repeat(auto-fit,minmax(280px,1fr));
+  gap:20px;
+  padding:20px;
+}
+.country-card{
+  background:#1e293b;
+  border-radius:15px;
+  overflow:hidden;
+  cursor:pointer;
+  transition:all 0.3s ease;
+  box-shadow:0 2px 6px rgba(0,0,0,0.3);
+}
+.country-card.active{
+  background:#2563eb;
+}
+.country-header{
+  padding:20px;
+  font-weight:700;
+  font-size:18px;
+  user-select:none;
+}
+.country-content{
+  display:none;
+  padding:15px 20px;
+  background:#0f172a;
+  border-top:1px solid rgba(255,255,255,0.1);
+}
+.zone{
+  display:flex;
+  justify-content:space-between;
+  padding:8px 0;
+  border-bottom:1px solid rgba(255,255,255,0.1);
+}
+.zone:last-child{
+  border-bottom:none;
+}
+.zone .city{
+  font-weight:600;
+}
+.zone .time{
+  color:#22d3ee;
+  font-weight:600;
+}
+.zone .gmt{
+  font-size:13px;
+  opacity:0.8;
+}
+footer{
+  text-align:center;
+  padding:20px;
+  font-size:13px;
+  opacity:0.7;
+  background:#1e293b;
+}
+@media(max-width:600px){
+  .container{
+    grid-template-columns:1fr;
+  }
+}
+</style>
+</head>
+<body>
+
+<header>
+<h1>WorldTime Atlas Pro</h1>
+<p>Countries & Time Zones • By Eddefi</p>
+</header>
+
+<div class="container" id="countriesContainer"></div>
+
+<footer>
+WorldTime Atlas Pro • Designed & Developed by – <strong>Eddefi</strong>
+</footer>
+
+<script>
+// IANA Timezones
+const timezones = Intl.supportedValuesOf('timeZone');
+
+// Group by country
+const countryMap = {};
+timezones.forEach(zone=>{
+  const parts = zone.split('/');
+  if(parts.length<2) return;
+  const country = parts[0];
+  const city = parts[1].replace(/_/g,' ');
+  if(!countryMap[country]) countryMap[country]=[];
+  countryMap[country].push({zone,city});
+});
+
+// Sort countries alphabetically
+const sortedCountries = Object.keys(countryMap).sort();
+
+const container = document.getElementById("countriesContainer");
+
+// Format GMT ±HH:MM
+function formatGMT(offset){
+  const sign = offset>=0 ? "+" : "-";
+  const absOffset = Math.abs(offset);
+  const hours = Math.floor(absOffset);
+  const minutes = Math.round((absOffset - hours)*60);
+  return `GMT ${sign}${hours.toString().padStart(2,'0')}:${minutes.toString().padStart(2,'0')}`;
+}
+
+// Build UI
+function render(){
+  container.innerHTML = "";
+  sortedCountries.forEach(country=>{
+    countryMap[country].sort((a,b)=>a.city.localeCompare(b.city));
+    const card = document.createElement("div");
+    card.className="country-card";
+
+    const header = document.createElement("div");
+    header.className="country-header";
+    header.innerText = country.replace(/_/g,' ');
+
+    const content = document.createElement("div");
+    content.className="country-content";
+
+    countryMap[country].forEach(item=>{
+      const zoneDiv = document.createElement("div");
+      zoneDiv.className="zone";
+      zoneDiv.id=`zone-${item.zone.replace('/','-')}`;
+      zoneDiv.innerHTML = `<span class="city">${item.city}</span>
+      <span class="time">--:--:--</span>
+      <span class="gmt">GMT --:--</span>`;
+      content.appendChild(zoneDiv);
+    });
+
+    header.onclick = ()=>{
+      const isVisible = content.style.display==="block";
+      // Close all other cards
+      document.querySelectorAll('.country-content').forEach(c=>c.style.display="none");
+      document.querySelectorAll('.country-card').forEach(c=>c.classList.remove("active"));
+      if(!isVisible){
+        content.style.display="block";
+        card.classList.add("active");
+      }
+    };
+
+    card.appendChild(header);
+    card.appendChild(content);
+    container.appendChild(card);
+  });
+}
+
+// Update live times
+function updateTime(){
+  sortedCountries.forEach(country=>{
+    countryMap[country].forEach(item=>{
+      const now = new Date();
+      const timeStr = now.toLocaleTimeString("en-US",{
+        timeZone:item.zone,
+        hour:"2-digit",
+        minute:"2-digit",
+        second:"2-digit",
+        hour12:true
+      });
+      const dateStr = now.toLocaleDateString("en-US",{
+        timeZone:item.zone,
+        weekday:"short",
+        year:"numeric",
+        month:"short",
+        day:"numeric"
+      });
+      const tzDate = new Date(now.toLocaleString("en-US",{timeZone:item.zone}));
+      const offset = (tzDate - now)/(1000*60*60);
+      const gmt = formatGMT(offset);
+
+      const zoneDiv = document.getElementById(`zone-${item.zone.replace('/','-')}`);
+      if(zoneDiv){
+        zoneDiv.querySelector(".time").innerText=timeStr;
+        zoneDiv.querySelector(".gmt").innerText=gmt;
+      }
+    });
+  });
+}
+
+render();
+updateTime();
+setInterval(updateTime,1000);
+</script>
+
+</body>
+</html>
